@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>FORGE — Fasted Fitness Tracker</title>
+<link rel="manifest" href="data:application/manifest+json,{%22name%22:%22FORGE%20Tracker%22,%22short_name%22:%22FORGE%22,%22display%22:%22standalone%22,%22start_url%22:%22.%22,%22background_color%22:%22%2314171A%22,%22theme_color%22:%22%2314171A%22}">
+<style>
+  :root{
+    --bg:#14171A;
+    --surface:#1D2126;
+    --surface2:#252A31;
+    --line:#31373F;
+    --text:#EDEEEF;
+    --text-dim:#8B939C;
+    --amber:#E3A23C;
+    --teal:#39A388;
+    --coral:#D9614F;
+    --push:#E3A23C;
+    --pull:#39A388;
+    --legs:#5B8DEF;
+    --upper:#C77DFF;
+    --lower:#39A388;
+    --rest:#3A3F46;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    height:100%;overscroll-behavior-y:none;}
+  #app{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;
+    padding-bottom:78px;}
+  .num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+
+  header.top{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,var(--bg) 80%,transparent);
+    padding:18px 18px 8px;}
+  .brand{display:flex;align-items:baseline;justify-content:space-between;}
+  .brand h1{font-size:15px;letter-spacing:.18em;font-weight:800;margin:0;color:var(--amber);}
+  .brand .phase{font-size:11px;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;}
+  .month-select{margin-top:12px;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;
+    scrollbar-width:none;}
+  .month-select::-webkit-scrollbar{display:none;}
+  .m-chip{flex:0 0 auto;padding:6px 12px;border-radius:20px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text-dim);font-size:12px;font-weight:600;
+    letter-spacing:.02em;cursor:pointer;}
+  .m-chip.active{background:var(--amber);color:#14171A;border-color:var(--amber);}
+
+  main{flex:1;padding:8px 18px 20px;}
+  section{margin-top:20px;}
+  h2.section-title{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim);
+    margin:0 0 10px 2px;font-weight:700;}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;}
+
+  /* TODAY */
+  .today-head{display:flex;justify-content:space-between;align-items:center;}
+  .today-date{font-size:22px;font-weight:800;}
+  .split-pill{padding:5px 12px;border-radius:8px;font-size:12px;font-weight:800;letter-spacing:.06em;
+    text-transform:uppercase;color:#14171A;}
+  .streak{display:flex;align-items:center;gap:6px;margin-top:10px;color:var(--text-dim);font-size:12px;}
+  .streak b{color:var(--amber);font-size:16px;}
+
+  .stat-row{display:flex;gap:10px;margin-top:14px;}
+  .stat{flex:1;background:var(--surface2);border-radius:10px;padding:10px 12px;}
+  .stat .label{font-size:10px;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;}
+  .stat .val{font-size:20px;font-weight:800;margin-top:2px;}
+  .stat .bar{height:4px;border-radius:2px;background:var(--line);margin-top:8px;overflow:hidden;}
+  .stat .bar i{display:block;height:100%;background:var(--amber);}
+
+  .exercise-row{display:flex;align-items:center;gap:10px;margin-top:12px;}
+  .exercise-row label{flex:0 0 84px;font-size:13px;color:var(--text-dim);}
+  .exercise-row input[type=number]{flex:1;background:var(--surface2);border:1px solid var(--line);
+    border-radius:8px;padding:9px 10px;color:var(--text);font-size:15px;width:100%;}
+  .exercise-row .baseline{font-size:11px;color:var(--text-dim);flex:0 0 60px;text-align:right;}
+
+  .macro-list{margin-top:10px;}
+  .macro-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);}
+  .macro-item:last-child{border-bottom:none;}
+  .check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);flex:0 0 22px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;}
+  .check.on{background:var(--teal);border-color:var(--teal);color:#0d1512;}
+  .macro-name{flex:1;font-size:13.5px;}
+  .macro-macro{font-size:11px;color:var(--text-dim);}
+
+  textarea.notes{width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:8px;
+    padding:10px;color:var(--text);font-size:13px;margin-top:10px;resize:vertical;min-height:44px;}
+
+  /* MONTH GRID */
+  .grid28{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px;}
+  .day-chip{aspect-ratio:1;border-radius:8px;background:var(--surface2);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;
+    color:var(--text-dim);cursor:pointer;position:relative;}
+  .day-chip .d{font-weight:700;font-size:12px;color:var(--text);}
+  .day-chip.logged{border-color:transparent;}
+  .day-chip.today{outline:2px solid var(--amber);}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+  .legend span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-dim);}
+  .dot{width:8px;height:8px;border-radius:50%;}
+
+  .goal-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);}
+  .goal-row:last-child{border-bottom:none;}
+  .goal-row .g-name{font-size:13px;flex:0 0 40%;color:var(--text-dim);}
+  .goal-row .g-vals{flex:1;text-align:right;}
+  .goal-row .g-base{font-size:13px;font-weight:700;}
+  .goal-row .g-target{font-size:11px;color:var(--amber);margin-top:2px;}
+  .goal-row input{width:70px;background:var(--surface2);border:1px solid var(--line);border-radius:6px;
+    color:var(--text);padding:5px 7px;font-size:13px;text-align:right;}
+
+  /* PROGRESS */
+  .chart{display:flex;align-items:flex-end;gap:4px;height:110px;margin-top:14px;}
+  .chart .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .chart .bar{width:100%;border-radius:4px 4px 0 0;background:var(--amber);min-height:2px;}
+  .chart .xlabel{font-size:9px;color:var(--text-dim);margin-top:4px;}
+  .big-stat{display:flex;justify-content:space-between;margin-top:6px;}
+  .big-stat div{flex:1;text-align:center;}
+  .big-stat .v{font-size:24px;font-weight:800;color:var(--amber);}
+  .big-stat .l{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+  /* SETTINGS */
+  .set-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);}
+  .set-row:last-child{border-bottom:none;}
+  .set-row .s-label{font-size:13.5px;}
+  .set-row .s-sub{font-size:11px;color:var(--text-dim);margin-top:2px;}
+  .set-row input[type=time]{background:var(--surface2);border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:7px 9px;font-size:14px;}
+  .switch{width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;cursor:pointer;
+    flex:0 0 42px;}
+  .switch.on{background:var(--teal);}
+  .switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;
+    transition:left .15s;}
+  .switch.on i{left:20px;}
+  .btn{width:100%;padding:13px;border-radius:10px;border:none;background:var(--amber);color:#14171A;
+    font-weight:800;font-size:14px;letter-spacing:.02em;margin-top:14px;cursor:pointer;}
+  .btn.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--line);}
+  .note-box{background:var(--surface2);border-radius:10px;padding:12px;font-size:12px;color:var(--text-dim);
+    line-height:1.5;margin-top:14px;}
+
+  nav.tabbar{position:fixed;bottom:0;left:0;right:0;background:rgba(29,33,38,.96);backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);display:flex;max-width:520px;margin:0 auto;
+    padding-bottom:env(safe-area-inset-bottom);}
+  nav.tabbar button{flex:1;background:none;border:none;color:var(--text-dim);padding:12px 0 10px;
+    font-size:10px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;cursor:pointer;}
+  nav.tabbar button .ico{display:block;font-size:18px;margin-bottom:2px;}
+  nav.tabbar button.active{color:var(--amber);}
+
+  .view{display:none;}
+  .view.active{display:block;}
+  ::-webkit-scrollbar{width:0px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>FORGE</h1>
+      <span class="phase" id="phaseLabel">—</span>
+    </div>
+    <div class="month-select" id="monthSelect"></div>
+  </header>
+
+  <main>
+    <!-- TODAY VIEW -->
+    <div class="view active" id="view-today">
+      <section class="card">
+        <div class="today-head">
+          <div class="today-date" id="todayDate">—</div>
+          <div class="split-pill" id="splitPill">—</div>
+        </div>
+        <div class="streak">🔥 <b id="streakVal">0</b> day streak</div>
+        <div class="stat-row">
+          <div class="stat"><div class="label">Protein</div><div class="val num" id="proteinVal">0g</div>
+            <div class="bar"><i id="proteinBar" style="width:0%"></i></div></div>
+          <div class="stat"><div class="label">Calories</div><div class="val num" id="calVal">0</div>
+            <div class="bar"><i id="calBar" style="width:0%"></i></div></div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Reps & Skills</h2>
+        <div class="card" id="exerciseCard"></div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Macro Anchor</h2>
+        <div class="card"><div class="macro-list" id="macroList"></div></div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Notes</h2>
+        <div class="card"><textarea class="notes" id="notesInput" placeholder="Weight, energy, how it felt..."></textarea></div>
+      </section>
+    </div>
+
+    <!-- MONTH VIEW -->
+    <div class="view" id="view-month">
+      <section>
+        <h2 class="section-title">Goals & Targets</h2>
+        <div class="card" id="goalsCard"></div>
+      </section>
+      <section>
+        <h2 class="section-title">28-Day Log</h2>
+        <div class="card">
+          <div class="grid28" id="grid28"></div>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--push)"></i>Push</span>
+            <span><i class="dot" style="background:var(--pull)"></i>Pull</span>
+            <span><i class="dot" style="background:var(--legs)"></i>Legs</span>
+            <span><i class="dot" style="background:var(--upper)"></i>Upper</span>
+            <span><i class="dot" style="background:var(--lower)"></i>Lower</span>
+            <span><i class="dot" style="background:var(--rest)"></i>Rest</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- PROGRESS VIEW -->
+    <div class="view" id="view-progress">
+      <section>
+        <h2 class="section-title">Last 14 Days</h2>
+        <div class="card">
+          <div class="chart" id="repsChart"></div>
+          <div class="legend"><span><i class="dot" style="background:var(--amber)"></i>Dips + Pull-ups (total reps)</span></div>
+        </div>
+      </section>
+      <section>
+        <h2 class="section-title">Overview</h2>
+        <div class="card">
+          <div class="big-stat">
+            <div><div class="v" id="totalLogged">0</div><div class="l">Days Logged</div></div>
+            <div><div class="v" id="bestStreak">0</div><div class="l">Best Streak</div></div>
+            <div><div class="v" id="dietRate">0%</div><div class="l">Diet Compliance</div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div class="view" id="view-settings">
+      <section>
+        <h2 class="section-title">Reminders</h2>
+        <div class="card">
+          <div class="set-row">
+            <div><div class="s-label">Enable notifications</div>
+              <div class="s-sub" id="permStatus">Not requested yet</div></div>
+            <div class="switch" id="notifSwitch"><i></i></div>
+          </div>
+          <div id="reminderTimes"></div>
+        </div>
+        <div class="note-box">
+          Reminders fire from this browser tab, so they're most reliable while FORGE is open or recently backgrounded — Android can silently kill fully-closed tabs. For guaranteed wake-up alerts, also keep a phone alarm as backup.
+        </div>
+      </section>
+      <section>
+        <h2 class="section-title">Data</h2>
+        <div class="card">
+          <button class="btn secondary" id="exportBtn">Export backup (.json)</button>
+          <button class="btn secondary" id="resetBtn" style="margin-top:10px;color:var(--coral);">Reset all data</button>
+        </div>
+      </section>
+      <section>
+        <div class="note-box">
+          Install on your phone: open this page in Chrome → menu (⋮) → <b>Add to Home screen</b>. It'll launch full-screen like an app.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-view="today"><span class="ico">●</span>Today</button>
+    <button class="tab-btn" data-view="month"><span class="ico">▦</span>Month</button>
+    <button class="tab-btn" data-view="progress"><span class="ico">↗</span>Progress</button>
+    <button class="tab-btn" data-view="settings"><span class="ico">⚙</span>Settings</button>
+  </nav>
+</div>
+
+<script>
+/* ============ DATA MODEL (preloaded from user's spreadsheet) ============ */
+const MONTHS = [
+ {n:1,phase:"Adaptation",dips_b:5,dips_t:"+1–2 reps over baseline",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"Pulling Baseline",mu_t:"Explosive pull height / band transitions",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:2,phase:"Strength Surge",dips_b:5,dips_t:"+1–2 reps over baseline",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"Pulling Baseline",mu_t:"Explosive pull height / band transitions",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:3,phase:"Locking In",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"Pulling Baseline",mu_t:"Explosive pull height / band transitions",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:4,phase:"Skill Focus",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"Pulling Baseline",mu_t:"Explosive pull height / band transitions",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:5,phase:"Explosive Push",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"Pulling Baseline",mu_t:"Explosive pull height / band transitions",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:6,phase:"First Muscle-Up",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:7,phase:"Consolidation",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:8,phase:"Weighted Progression",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:9,phase:"Freestanding Hold",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:10,phase:"Advanced HSPU",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:11,phase:"Elite Flow",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+ {n:12,phase:"Elite Frame",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
+];
+const MACROS = [
+ {key:"shake",name:"Post-Workout Mega Shake (CD Milk Base)",p:38,k:735},
+ {key:"lunch",name:"Lunch (Paneer / Dal / Grain / Salad)",p:35,k:700},
+ {key:"snack",name:"Evening Snack (2x Buttermilk + Soya Namkeen)",p:51,k:400},
+ {key:"dinner",name:"Dinner (Rotation Base / Light Staples)",p:18,k:500},
+];
+const TOTAL_P = MACROS.reduce((s,m)=>s+m.p,0);
+const TOTAL_K = MACROS.reduce((s,m)=>s+m.k,0);
+const SPLIT_CYCLE = ["Push","Pull","Legs","Rest","Upper","Lower","Rest"];
+const SPLIT_COLOR = {Push:"var(--push)",Pull:"var(--pull)",Legs:"var(--legs)",Upper:"var(--upper)",Lower:"var(--lower)",Rest:"var(--rest)"};
+const DEFAULT_TIMES = {workout:"06:00",shake:"07:15",lunch:"13:00",snack:"17:30",dinner:"20:30"};
+
+/* ============ STORAGE ============ */
+const STORE_KEY = "forgeTracker_v1";
+function loadStore(){
+  try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || {logs:{},goalOverrides:{},settings:{notifOn:false,times:DEFAULT_TIMES}}; }
+  catch(e){ return {logs:{},goalOverrides:{},settings:{notifOn:false,times:DEFAULT_TIMES}}; }
+}
+function saveStore(){ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+let store = loadStore();
+if(!store.settings) store.settings = {notifOn:false,times:DEFAULT_TIMES};
+if(!store.settings.times) store.settings.times = DEFAULT_TIMES;
+
+/* ============ STATE ============ */
+const PROGRAM_START = store.programStart || (()=>{ const d=new Date(); d.setHours(0,0,0,0); store.programStart=d.toISOString(); saveStore(); return d.toISOString(); })();
+let selectedMonth = 1;
+let selectedDateStr = todayStr();
+
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dateToProgramDay(dateStr){
+  const start = new Date(PROGRAM_START); start.setHours(0,0,0,0);
+  const d = new Date(dateStr+"T00:00:00");
+  return Math.floor((d-start)/86400000); // 0-indexed
+}
+function splitForDay(programDay){ const idx=((programDay%7)+7)%7; return SPLIT_CYCLE[idx]; }
+function monthForDay(programDay){ return Math.min(12, Math.max(1, Math.floor(programDay/28)+1)); }
+function getLog(dateStr){ if(!store.logs[dateStr]) store.logs[dateStr]={split:splitForDay(dateToProgramDay(dateStr)),dips:"",pullups:"",skills:"",diet:{},notes:""}; return store.logs[dateStr]; }
+function goalsFor(m){ const base=MONTHS[m-1]; const ov=store.goalOverrides[m]||{}; return {...base,...ov}; }
+
+/* ============ RENDER: MONTH SELECT ============ */
+function renderMonthSelect(){
+  const el = document.getElementById("monthSelect"); el.innerHTML="";
+  MONTHS.forEach(m=>{
+    const b=document.createElement("button");
+    b.className="m-chip"+(m.n===selectedMonth?" active":"");
+    b.textContent="M"+m.n;
+    b.onclick=()=>{selectedMonth=m.n; renderAll();};
+    el.appendChild(b);
+  });
+  document.getElementById("phaseLabel").textContent = "M"+selectedMonth+" · "+goalsFor(selectedMonth).phase;
+}
+
+/* ============ RENDER: TODAY ============ */
+function renderToday(){
+  const log = getLog(selectedDateStr);
+  const pd = dateToProgramDay(selectedDateStr);
+  const d = new Date(selectedDateStr+"T00:00:00");
+  document.getElementById("todayDate").textContent = d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+  const pill = document.getElementById("splitPill");
+  pill.textContent = log.split; pill.style.background = SPLIT_COLOR[log.split];
+
+  // streak
+  let streak=0, cur=new Date(); cur.setHours(0,0,0,0);
+  while(true){
+    const ds = cur.getFullYear()+"-"+String(cur.getMonth()+1).padStart(2,"0")+"-"+String(cur.getDate()).padStart(2,"0");
+    const l = store.logs[ds];
+    const done = l && (l.dips || l.pullups || Object.values(l.diet||{}).some(v=>v));
+    if(done){ streak++; cur.setDate(cur.getDate()-1); } else break;
+  }
+  document.getElementById("streakVal").textContent = streak;
+
+  // macros
+  let pSum=0,kSum=0;
+  const list=document.getElementById("macroList"); list.innerHTML="";
+  MACROS.forEach(m=>{
+    const on = !!(log.diet && log.diet[m.key]);
+    if(on){ pSum+=m.p; kSum+=m.k; }
+    const row=document.createElement("div"); row.className="macro-item";
+    row.innerHTML = `<div class="check ${on?'on':''}">${on?'✓':''}</div>
+      <div style="flex:1"><div class="macro-name">${m.name}</div><div class="macro-macro">${m.p}g protein · ${m.k} kcal</div></div>`;
+    row.querySelector(".check").onclick=()=>{ log.diet=log.diet||{}; log.diet[m.key]=!log.diet[m.key]; saveStore(); renderToday(); };
+    list.appendChild(row);
+  });
+  document.getElementById("proteinVal").textContent = pSum+"g / "+TOTAL_P+"g";
+  document.getElementById("calVal").textContent = kSum+" / "+TOTAL_K;
+  document.getElementById("proteinBar").style.width = Math.min(100,pSum/TOTAL_P*100)+"%";
+  document.getElementById("calBar").style.width = Math.min(100,kSum/TOTAL_K*100)+"%";
+
+  // exercises
+  const g = goalsFor(monthForDay(pd));
+  const ec = document.getElementById("exerciseCard"); ec.innerHTML="";
+  const rows = [
+    {label:"Dips", key:"dips", baseline:g.dips_b, isNum:true},
+    {label:"Pull-ups", key:"pullups", baseline:g.pull_b, isNum:true},
+    {label:"Skills", key:"skills", baseline:null, isNum:false},
+  ];
+  rows.forEach(r=>{
+    const row=document.createElement("div"); row.className="exercise-row";
+    row.innerHTML = `<label>${r.label}</label>
+      <input type="${r.isNum?'number':'text'}" placeholder="${r.isNum?'reps':'notes'}" value="${log[r.key]||''}">
+      ${r.baseline!==null?`<div class="baseline">base ${r.baseline}</div>`:'<div class="baseline"></div>'}`;
+    row.querySelector("input").oninput=(e)=>{ log[r.key]=e.target.value; saveStore(); };
+    ec.appendChild(row);
+  });
+
+  document.getElementById("notesInput").value = log.notes||"";
+  document.getElementById("notesInput").oninput = (e)=>{ log.notes=e.target.value; saveStore(); };
+}
+
+/* ============ RENDER: MONTH ============ */
+function renderMonth(){
+  const g = goalsFor(selectedMonth);
+  const gc = document.getElementById("goalsCard"); gc.innerHTML="";
+  const goalRows = [
+    {name:"Bodyweight Dips",baseKey:"dips_b",targetKey:"dips_t"},
+    {name:"Pull-ups",baseKey:"pull_b",targetKey:"pull_t"},
+    {name:"Handstand",baseKey:"hs_b",targetKey:"hs_t"},
+    {name:"Muscle-up",baseKey:"mu_b",targetKey:"mu_t"},
+    {name:"Skipping",baseKey:"sk_b",targetKey:"sk_t"},
+  ];
+  goalRows.forEach(r=>{
+    const row=document.createElement("div"); row.className="goal-row";
+    const isNum = typeof MONTHS[selectedMonth-1][r.baseKey]==="number";
+    row.innerHTML = `<div class="g-name">${r.name}</div>
+      <div class="g-vals">
+        <input type="${isNum?'number':'text'}" value="${g[r.baseKey]}" style="margin-bottom:4px;">
+        <div class="g-target">${g[r.targetKey]}</div>
+      </div>`;
+    row.querySelector("input").onchange=(e)=>{
+      store.goalOverrides[selectedMonth]=store.goalOverrides[selectedMonth]||{};
+      let v=e.target.value; if(isNum) v=Number(v);
+      store.goalOverrides[selectedMonth][r.baseKey]=v; saveStore();
+    };
+    gc.appendChild(row);
+  });
+
+  const grid = document.getElementById("grid28"); grid.innerHTML="";
+  const startDay = (selectedMonth-1)*28;
+  const startDate = new Date(PROGRAM_START); startDate.setDate(startDate.getDate()+startDay);
+  for(let i=0;i<28;i++){
+    const d = new Date(startDate); d.setDate(d.getDate()+i);
+    const ds = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    const split = SPLIT_CYCLE[i%7];
+    const l = store.logs[ds];
+    const logged = l && (l.dips || l.pullups || Object.values(l.diet||{}).some(v=>v));
+    const chip=document.createElement("div");
+    chip.className="day-chip"+(logged?" logged":"")+(ds===todayStr()?" today":"");
+    if(logged) chip.style.background = SPLIT_COLOR[split];
+    chip.innerHTML = `<div class="d">${d.getDate()}</div><div>${split.slice(0,2)}</div>`;
+    chip.onclick=()=>{ selectedDateStr=ds; switchView("today"); };
+    grid.appendChild(chip);
+  }
+}
+
+/* ============ RENDER: PROGRESS ============ */
+function renderProgress(){
+  const chart = document.getElementById("repsChart"); chart.innerHTML="";
+  const vals=[]; const today=new Date();
+  for(let i=13;i>=0;i--){
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const ds = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    const l=store.logs[ds];
+    const v = l ? (Number(l.dips)||0)+(Number(l.pullups)||0) : 0;
+    vals.push({ds,v,label:d.getDate()});
+  }
+  const max = Math.max(1,...vals.map(v=>v.v));
+  vals.forEach(v=>{
+    const wrap=document.createElement("div"); wrap.className="bar-wrap";
+    wrap.innerHTML = `<div class="bar" style="height:${v.v/max*100}%"></div><div class="xlabel">${v.label}</div>`;
+    chart.appendChild(wrap);
+  });
+
+  const allLogs = Object.values(store.logs);
+  document.getElementById("totalLogged").textContent = allLogs.filter(l=>l.dips||l.pullups||Object.values(l.diet||{}).some(v=>v)).length;
+  let best=0,cur=0;
+  const dates = Object.keys(store.logs).sort();
+  dates.forEach(ds=>{
+    const l=store.logs[ds]; const done = l.dips||l.pullups||Object.values(l.diet||{}).some(v=>v);
+    if(done){ cur++; best=Math.max(best,cur); } else cur=0;
+  });
+  document.getElementById("bestStreak").textContent = best;
+  const dietDays = allLogs.filter(l=>l.diet && Object.keys(l.diet).length>0);
+  const fullCompliant = dietDays.filter(l=>MACROS.every(m=>l.diet[m.key])).length;
+  document.getElementById("dietRate").textContent = dietDays.length ? Math.round(fullCompliant/dietDays.length*100)+"%" : "0%";
+}
+
+/* ============ RENDER: SETTINGS / NOTIFICATIONS ============ */
+function renderSettings(){
+  const sw = document.getElementById("notifSwitch");
+  sw.className = "switch"+(store.settings.notifOn?" on":"");
+  document.getElementById("permStatus").textContent =
+    (typeof Notification!=="undefined") ? "Permission: "+Notification.permission : "Not supported in this browser";
+
+  const times = document.getElementById("reminderTimes"); times.innerHTML="";
+  const labels = {workout:"🏋️ Workout time",shake:"🥤 Post-workout shake",lunch:"🍽️ Lunch",snack:"🥛 Evening snack",dinner:"🍲 Dinner"};
+  Object.keys(labels).forEach(key=>{
+    const row=document.createElement("div"); row.className="set-row";
+    row.innerHTML = `<div class="s-label">${labels[key]}</div><input type="time" value="${store.settings.times[key]}">`;
+    row.querySelector("input").onchange=(e)=>{ store.settings.times[key]=e.target.value; saveStore(); scheduleToday(); };
+    times.appendChild(row);
+  });
+}
+document.getElementById("notifSwitch").onclick = async ()=>{
+  if(!store.settings.notifOn){
+    if(typeof Notification==="undefined"){ alert("Notifications aren't supported in this browser."); return; }
+    const perm = await Notification.requestPermission();
+    if(perm!=="granted"){ renderSettings(); return; }
+    store.settings.notifOn = true;
+  } else {
+    store.settings.notifOn = false;
+  }
+  saveStore(); renderSettings(); scheduleToday();
+};
+
+/* Best-effort in-page scheduler: checks every 30s while app is open/backgrounded */
+let firedToday = {};
+function scheduleToday(){
+  if(!store.settings.notifOn || typeof Notification==="undefined" || Notification.permission!=="granted") return;
+}
+setInterval(()=>{
+  if(!store.settings.notifOn || typeof Notification==="undefined" || Notification.permission!=="granted") return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,"0"), mm = String(now.getMinutes()).padStart(2,"0");
+  const nowStr = hh+":"+mm;
+  const dayKey = todayStr();
+  if(firedToday.day !== dayKey){ firedToday = {day:dayKey}; }
+  const MSG = {workout:"Time to train — today's session is waiting.",shake:"Post-workout shake time — 38g protein, 735 kcal.",
+    lunch:"Lunch slot — paneer / dal / grain / salad, 35g protein.",snack:"Evening snack — buttermilk + soya namkeen, 51g protein.",
+    dinner:"Dinner slot — keep it light, 18g protein."};
+  Object.keys(store.settings.times).forEach(key=>{
+    if(store.settings.times[key]===nowStr && !firedToday[key]){
+      firedToday[key]=true;
+      new Notification("FORGE Tracker", {body: MSG[key], tag:key});
+    }
+  });
+}, 30000);
+
+/* ============ EXPORT / RESET ============ */
+document.getElementById("exportBtn").onclick=()=>{
+  const blob = new Blob([JSON.stringify(store,null,2)],{type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "forge-tracker-backup-"+todayStr()+".json"; a.click();
+};
+document.getElementById("resetBtn").onclick=()=>{
+  if(confirm("This deletes all logged data on this device. Continue?")){
+    localStorage.removeItem(STORE_KEY); location.reload();
+  }
+};
+
+/* ============ NAV ============ */
+function switchView(name){
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("view-"+name).classList.add("active");
+  document.querySelector(`.tab-btn[data-view="${name}"]`).classList.add("active");
+  renderAll();
+}
+document.querySelectorAll(".tab-btn").forEach(b=> b.onclick=()=>switchView(b.dataset.view));
+
+function renderAll(){
+  renderMonthSelect(); renderToday(); renderMonth(); renderProgress(); renderSettings();
+}
+
+/* init: jump to correct month for today */
+selectedMonth = monthForDay(dateToProgramDay(todayStr()));
+renderAll();
+
+/* Try registering a service worker for offline caching (best effort, no-op if unsupported/blocked) */
+if('serviceWorker' in navigator){
+  const swCode = `self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',e=>{});`;
+  const swBlob = new Blob([swCode],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+}
+</script>
+</body>
+</html>
