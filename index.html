@@ -237,6 +237,16 @@
     <!-- SETTINGS VIEW -->
     <div class="view" id="view-settings">
       <section>
+        <h2 class="section-title">Program</h2>
+        <div class="card">
+          <div class="set-row">
+            <div><div class="s-label">Plan start date</div>
+              <div class="s-sub">Day 1 of Month 1 — changes which month/split each date maps to</div></div>
+            <input type="date" id="startDateInput">
+          </div>
+        </div>
+      </section>
+      <section>
         <h2 class="section-title">Reminders</h2>
         <div class="card">
           <div class="set-row">
@@ -313,7 +323,7 @@ if(!store.settings) store.settings = {notifOn:false,times:DEFAULT_TIMES};
 if(!store.settings.times) store.settings.times = DEFAULT_TIMES;
 
 /* ============ STATE ============ */
-const PROGRAM_START = store.programStart || (()=>{ const d=new Date(); d.setHours(0,0,0,0); store.programStart=d.toISOString(); saveStore(); return d.toISOString(); })();
+let PROGRAM_START = store.programStart || (()=>{ const d=new Date(); d.setHours(0,0,0,0); store.programStart=d.toISOString(); saveStore(); return d.toISOString(); })();
 let selectedMonth = 1;
 let selectedDateStr = todayStr();
 
@@ -477,6 +487,20 @@ function renderProgress(){
 
 /* ============ RENDER: SETTINGS / NOTIFICATIONS ============ */
 function renderSettings(){
+  const startInput = document.getElementById("startDateInput");
+  const sd = new Date(PROGRAM_START);
+  startInput.value = sd.getFullYear()+"-"+String(sd.getMonth()+1).padStart(2,"0")+"-"+String(sd.getDate()).padStart(2,"0");
+  startInput.onchange = (e)=>{
+    if(!e.target.value) return;
+    const nd = new Date(e.target.value+"T00:00:00");
+    nd.setHours(0,0,0,0);
+    store.programStart = nd.toISOString();
+    PROGRAM_START = store.programStart;
+    saveStore();
+    selectedMonth = monthForDay(dateToProgramDay(todayStr()));
+    renderAll();
+  };
+
   const sw = document.getElementById("notifSwitch");
   sw.className = "switch"+(store.settings.notifOn?" on":"");
   document.getElementById("permStatus").textContent =
