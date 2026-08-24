@@ -106,6 +106,16 @@
   .goal-row input{width:70px;background:var(--surface2);border:1px solid var(--line);border-radius:6px;
     color:var(--text);padding:5px 7px;font-size:13px;text-align:right;}
 
+  /* GROCERY */
+  .grocery-cat{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);
+    font-weight:800;margin:16px 0 6px;}
+  .grocery-cat:first-child{margin-top:0;}
+  .grocery-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);}
+  .grocery-item:last-child{border-bottom:none;}
+  .grocery-item .g-item-name{flex:1;font-size:13.5px;}
+  .grocery-item.checked .g-item-name{color:var(--text-dim);text-decoration:line-through;}
+  .grocery-item .g-item-qty{font-size:12px;color:var(--text-dim);font-family:ui-monospace,monospace;}
+
   /* PROGRESS */
   .chart{display:flex;align-items:flex-end;gap:4px;height:110px;margin-top:14px;}
   .chart .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
@@ -181,8 +191,11 @@
       </section>
 
       <section>
-        <h2 class="section-title">Macro Anchor</h2>
-        <div class="card"><div class="macro-list" id="macroList"></div></div>
+        <h2 class="section-title" id="macroSectionTitle">Macro Anchor</h2>
+        <div class="card">
+          <div id="bulkPrepTip" style="display:none;"></div>
+          <div class="macro-list" id="macroList"></div>
+        </div>
       </section>
 
       <section>
@@ -213,8 +226,30 @@
       </section>
     </div>
 
+    <!-- GROCERY VIEW -->
+    <div class="view" id="view-grocery">
+      <section>
+        <h2 class="section-title">Weekly Shopping List</h2>
+        <div class="note-box" style="margin-top:0;margin-bottom:14px;">
+          Auto-built from one full week of the rotation (2× Classic Core, 2× Legume Shift, 2× Weekend Twist, 1× Reset Day) plus daily shake and fruit. Quantities are estimates — adjust to your household.
+        </div>
+        <div class="card" id="groceryCard"></div>
+        <button class="btn secondary" id="groceryResetBtn">Uncheck all</button>
+      </section>
+    </div>
+
     <!-- PROGRESS VIEW -->
     <div class="view" id="view-progress">
+      <section>
+        <h2 class="section-title">Body Weight Trend</h2>
+        <div class="card">
+          <div class="chart" id="weightChart"></div>
+          <div class="legend"><span><i class="dot" style="background:var(--teal)"></i>Weight (kg) — logged entries</span></div>
+          <div id="weightEmpty" style="display:none;font-size:12px;color:var(--text-dim);margin-top:8px;">
+            No weight logged yet — enter it on the Today tab and it'll show up here.
+          </div>
+        </div>
+      </section>
       <section>
         <h2 class="section-title">Last 14 Days</h2>
         <div class="card">
@@ -278,6 +313,7 @@
   <nav class="tabbar">
     <button class="tab-btn active" data-view="today"><span class="ico">●</span>Today</button>
     <button class="tab-btn" data-view="month"><span class="ico">▦</span>Month</button>
+    <button class="tab-btn" data-view="grocery"><span class="ico">🛒</span>Grocery</button>
     <button class="tab-btn" data-view="progress"><span class="ico">↗</span>Progress</button>
     <button class="tab-btn" data-view="settings"><span class="ico">⚙</span>Settings</button>
   </nav>
@@ -299,17 +335,107 @@ const MONTHS = [
  {n:11,phase:"Elite Flow",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
  {n:12,phase:"Elite Frame",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
 ];
-const MACROS = [
- {key:"shake",name:"Post-Workout Mega Shake (CD Milk Base)",p:38,k:735},
- {key:"lunch",name:"Lunch (Paneer / Dal / Grain / Salad)",p:35,k:700},
- {key:"snack",name:"Evening Snack (2x Buttermilk + Soya Namkeen)",p:51,k:400},
- {key:"dinner",name:"Dinner (Rotation Base / Light Staples)",p:18,k:500},
-];
-const TOTAL_P = MACROS.reduce((s,m)=>s+m.p,0);
-const TOTAL_K = MACROS.reduce((s,m)=>s+m.k,0);
+const SHAKE = {key:"shake",name:"Post-Workout Mega Shake",recipe:"1 pack CD High Protein Milk (450ml) + 4 tbsp Sattu + 1 tbsp peanut butter + 4 dates",p:38,k:735};
+// Weekly rotation keyed by JS Date.getDay() (0=Sun...6=Sat)
+const ROTATION = {
+  1:{group:"The Classic Core",
+    lunch:{key:"lunch",name:"Paneer Bhurji & Dal",recipe:"100g Paneer scrambled w/ onion & tomato + 1 bowl Moong Dal + 3 Rotis + Salad",p:35,k:700},
+    snack:{key:"snack",name:"Soya Namkeen + Buttermilk",recipe:"Homemade Crispy Soya Granules Namkeen + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Soya Matar Pulao",recipe:"40g Soya Chunks, Basmati rice, peas + side bowl curd",p:18,k:500}},
+  2:{group:"The Classic Core",
+    lunch:{key:"lunch",name:"Paneer Bhurji & Dal",recipe:"100g Paneer scrambled w/ onion & tomato + 1 bowl Moong Dal + 3 Rotis + Salad",p:35,k:700},
+    snack:{key:"snack",name:"Soya Namkeen + Buttermilk",recipe:"Homemade Crispy Soya Granules Namkeen + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Soya Matar Pulao",recipe:"40g Soya Chunks, Basmati rice, peas + side bowl curd",p:18,k:500}},
+  3:{group:"Legume & Sprout Shift",
+    lunch:{key:"lunch",name:"High-Protein Kala Chana & Rice",recipe:"1 large bowl black chana curry + 1.5 cups Basmati rice + 1 bowl thick curd",p:35,k:700},
+    snack:{key:"snack",name:"Boiled Peanut & Corn Chaat",recipe:"1 cup boiled peanuts, onion, tomato, lemon, chilies + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Tofu Tikka Roll",recipe:"100g firm tofu, tawa-spiced, wrapped in 2 whole-wheat rotis + mint chutney",p:18,k:500}},
+  4:{group:"Legume & Sprout Shift",
+    lunch:{key:"lunch",name:"High-Protein Kala Chana & Rice",recipe:"1 large bowl black chana curry + 1.5 cups Basmati rice + 1 bowl thick curd",p:35,k:700},
+    snack:{key:"snack",name:"Boiled Peanut & Corn Chaat",recipe:"1 cup boiled peanuts, onion, tomato, lemon, chilies + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Tofu Tikka Roll",recipe:"100g firm tofu, tawa-spiced, wrapped in 2 whole-wheat rotis + mint chutney",p:18,k:500}},
+  5:{group:"Weekend Twist",
+    lunch:{key:"lunch",name:"Rajma Chawal + Curd",recipe:"1 large bowl Rajma + 1.5 cups Rice + bowl curd / boondi raita",p:35,k:700},
+    snack:{key:"snack",name:"Satuu-Granules Besan Cheela",recipe:"Besan + onion + coriander cheela + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Paneer Capsicum Stir-Fry",recipe:"100g paneer cubes, capsicum, black pepper + 2 medium Rotis",p:18,k:500}},
+  6:{group:"Weekend Twist",
+    lunch:{key:"lunch",name:"Rajma Chawal + Curd",recipe:"1 large bowl Rajma + 1.5 cups Rice + bowl curd / boondi raita",p:35,k:700},
+    snack:{key:"snack",name:"Satuu-Granules Besan Cheela",recipe:"Besan + onion + coriander cheela + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Paneer Capsicum Stir-Fry",recipe:"100g paneer cubes, capsicum, black pepper + 2 medium Rotis",p:18,k:500}},
+  0:{group:"The Reset Day",
+    lunch:{key:"lunch",name:"Moong Dal Khichdi & Dahi",recipe:"Light gut-reset lunch to rest digestion after 6 training days",p:35,k:700},
+    snack:{key:"snack",name:"Seasonal Fruit + Buttermilk",recipe:"Mango / banana / apple + 2 packs Amul Protein Buttermilk",p:51,k:400},
+    dinner:{key:"dinner",name:"Seasonal Veg Sabzi",recipe:"Aloo Gobhi / Bhindi etc. + 3 Rotis + 1 bowl curd",p:18,k:500}},
+};
+function mealsForDate(dateStr){
+  const dow = new Date(dateStr+"T00:00:00").getDay();
+  const r = ROTATION[dow];
+  const items = [SHAKE, r.lunch, r.snack, r.dinner];
+  if(FRUIT_BY_DOW[dow]) items.push(FRUIT_BY_DOW[dow]);
+  return {group:r.group, items};
+}
+// Daily fruit add-on — Sunday already carries a fruit snack in the rotation itself, so no duplicate there.
+const FRUIT_BY_DOW = {
+  1:{key:"fruit",name:"🍌 Daily Fruit — Banana",recipe:"1 medium banana",p:1,k:105},
+  2:{key:"fruit",name:"🍎 Daily Fruit — Apple",recipe:"1 medium apple",p:0.5,k:95},
+  3:{key:"fruit",name:"🍊 Daily Fruit — Orange",recipe:"1 medium orange",p:1,k:62},
+  4:{key:"fruit",name:"🥝 Daily Fruit — Guava",recipe:"1 medium guava",p:2.6,k:68},
+  5:{key:"fruit",name:"🥭 Daily Fruit — Papaya",recipe:"1 small bowl papaya",p:1.3,k:120},
+  6:{key:"fruit",name:"🍇 Daily Fruit — Pomegranate",recipe:"1/2 cup arils",p:2,k:105},
+};
+const BASE_TOTAL_P = SHAKE.p + 35 + 51 + 18;
+const BASE_TOTAL_K = SHAKE.k + 700 + 400 + 500;
 const SPLIT_CYCLE = ["Push","Pull","Legs","Rest","Upper","Lower","Rest"];
 const SPLIT_COLOR = {Push:"var(--push)",Pull:"var(--pull)",Legs:"var(--legs)",Upper:"var(--upper)",Lower:"var(--lower)",Rest:"var(--rest)"};
 const DEFAULT_TIMES = {workout:"06:00",shake:"07:15",lunch:"13:00",snack:"17:30",dinner:"20:30"};
+
+/* Weekly grocery list — hand-computed totals for one full 7-day rotation cycle
+   (Classic Core ×2, Legume Shift ×2, Weekend Twist ×2, Reset Day ×1, shake daily,
+   fruit Mon–Sat). Quantities are practical shopping estimates, not lab-precise. */
+const GROCERY_LIST = [
+  {cat:"Protein & Dairy", items:[
+    {name:"Paneer", qty:"400g"},
+    {name:"Firm Tofu", qty:"200g"},
+    {name:"Soya Chunks", qty:"80g"},
+    {name:"Soya Granules (for namkeen)", qty:"~200g"},
+    {name:"Rajma (dry)", qty:"250g"},
+    {name:"Kala Chana (dry)", qty:"250g"},
+    {name:"Moong Dal", qty:"300g"},
+    {name:"Raw Peanuts (for boiling)", qty:"2 cups"},
+    {name:"Besan (gram flour)", qty:"200g"},
+    {name:"Curd / Dahi", qty:"~1kg tub"},
+    {name:"Amul Protein Buttermilk", qty:"14 packs"},
+    {name:"Country Delight High Protein Milk", qty:"7 packs (450ml)"},
+  ]},
+  {cat:"Grains & Flours", items:[
+    {name:"Basmati Rice", qty:"~1.5kg"},
+    {name:"Whole Wheat Atta (rotis)", qty:"~700g"},
+    {name:"Sattu Flour", qty:"350g"},
+  ]},
+  {cat:"Produce", items:[
+    {name:"Onions", qty:"~500g"},
+    {name:"Tomatoes", qty:"~500g"},
+    {name:"Capsicum", qty:"2"},
+    {name:"Peas (fresh/frozen)", qty:"1 cup"},
+    {name:"Mint (for chutney)", qty:"1 bunch"},
+    {name:"Coriander", qty:"1 bunch"},
+    {name:"Green chilies + Lemon", qty:"small qty"},
+    {name:"Seasonal veg — Aloo/Gobhi/Bhindi (Sunday sabzi)", qty:"~300g"},
+  ]},
+  {cat:"Fruit (daily)", items:[
+    {name:"Banana", qty:"2× (Mon + Sun rotation)"},
+    {name:"Apple", qty:"1"},
+    {name:"Orange", qty:"1"},
+    {name:"Guava", qty:"1"},
+    {name:"Papaya (small)", qty:"1"},
+    {name:"Pomegranate", qty:"1"},
+  ]},
+  {cat:"Pantry", items:[
+    {name:"Peanut Butter", qty:"7 tbsp (~half jar)"},
+    {name:"Dates", qty:"28 pcs"},
+    {name:"Basic spices (turmeric, cumin, black pepper, chaat masala)", qty:"top up as needed"},
+  ]},
+];
 
 /* ============ STORAGE ============ */
 const STORE_KEY = "forgeTracker_v1";
@@ -370,27 +496,42 @@ function renderToday(){
   }
   document.getElementById("streakVal").textContent = streak;
 
-  // macros
+  // macros — day-specific rotation
+  const meals = mealsForDate(selectedDateStr);
+  document.getElementById("macroSectionTitle").textContent = "Macro Anchor — " + meals.group;
+  const dow = d.getDay();
+  const tip = document.getElementById("bulkPrepTip");
+  if(dow===0 || dow===3){
+    tip.style.display="block";
+    tip.innerHTML = `<div style="background:var(--surface2);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:var(--amber);">🧺 Bulk-prep night — batch-cook dal / rajma / kala chana for the next couple of days.</div>`;
+  } else {
+    tip.style.display="none";
+  }
   let pSum=0,kSum=0;
+  const dayTotalP = meals.items.reduce((s,m)=>s+m.p,0);
+  const dayTotalK = meals.items.reduce((s,m)=>s+m.k,0);
   const list=document.getElementById("macroList"); list.innerHTML="";
-  MACROS.forEach(m=>{
+  meals.items.forEach(m=>{
     const on = !!(log.diet && log.diet[m.key]);
     if(on){ pSum+=m.p; kSum+=m.k; }
     const row=document.createElement("div"); row.className="macro-item";
     row.innerHTML = `<div class="check ${on?'on':''}">${on?'✓':''}</div>
-      <div style="flex:1"><div class="macro-name">${m.name}</div><div class="macro-macro">${m.p}g protein · ${m.k} kcal</div></div>`;
+      <div style="flex:1"><div class="macro-name">${m.name}</div>
+        <div class="macro-macro" style="margin-top:2px;">${m.recipe}</div>
+        <div class="macro-macro" style="margin-top:3px;color:var(--amber);">${m.p}g protein · ${m.k} kcal</div></div>`;
     row.querySelector(".check").onclick=()=>{ log.diet=log.diet||{}; log.diet[m.key]=!log.diet[m.key]; saveStore(); renderToday(); };
     list.appendChild(row);
   });
-  document.getElementById("proteinVal").textContent = pSum+"g / "+TOTAL_P+"g";
-  document.getElementById("calVal").textContent = kSum+" / "+TOTAL_K;
-  document.getElementById("proteinBar").style.width = Math.min(100,pSum/TOTAL_P*100)+"%";
-  document.getElementById("calBar").style.width = Math.min(100,kSum/TOTAL_K*100)+"%";
+  document.getElementById("proteinVal").textContent = pSum+"g / "+dayTotalP+"g";
+  document.getElementById("calVal").textContent = kSum+" / "+dayTotalK;
+  document.getElementById("proteinBar").style.width = Math.min(100,pSum/dayTotalP*100)+"%";
+  document.getElementById("calBar").style.width = Math.min(100,kSum/dayTotalK*100)+"%";
 
   // exercises
   const g = goalsFor(monthForDay(pd));
   const ec = document.getElementById("exerciseCard"); ec.innerHTML="";
   const rows = [
+    {label:"Weight (kg)", key:"weight", baseline:null, isNum:true, step:"0.1"},
     {label:"Dips", key:"dips", baseline:g.dips_b, isNum:true},
     {label:"Pull-ups", key:"pullups", baseline:g.pull_b, isNum:true},
     {label:"Skills", key:"skills", baseline:null, isNum:false},
@@ -398,9 +539,9 @@ function renderToday(){
   rows.forEach(r=>{
     const row=document.createElement("div"); row.className="exercise-row";
     row.innerHTML = `<label>${r.label}</label>
-      <input type="${r.isNum?'number':'text'}" placeholder="${r.isNum?'reps':'notes'}" value="${log[r.key]||''}">
+      <input type="${r.isNum?'number':'text'}" ${r.step?`step="${r.step}"`:''} placeholder="${r.isNum?(r.key==='weight'?'kg':'reps'):'notes'}" value="${log[r.key]||''}">
       ${r.baseline!==null?`<div class="baseline">base ${r.baseline}</div>`:'<div class="baseline"></div>'}`;
-    row.querySelector("input").oninput=(e)=>{ log[r.key]=e.target.value; saveStore(); };
+    row.querySelector("input").oninput=(e)=>{ log[r.key]=e.target.value; saveStore(); if(r.key==='weight' && document.getElementById('view-progress').classList.contains('active')) renderProgress(); };
     ec.appendChild(row);
   });
 
@@ -455,6 +596,30 @@ function renderMonth(){
 
 /* ============ RENDER: PROGRESS ============ */
 function renderProgress(){
+  // weight trend — last up to 20 logged entries
+  const weighIns = Object.keys(store.logs).sort()
+    .map(ds=>({ds, w:Number(store.logs[ds].weight)}))
+    .filter(e=>e.w && !isNaN(e.w))
+    .slice(-20);
+  const wChart = document.getElementById("weightChart");
+  const wEmpty = document.getElementById("weightEmpty");
+  wChart.innerHTML="";
+  if(weighIns.length===0){
+    wEmpty.style.display="block"; wChart.style.display="none";
+  } else {
+    wEmpty.style.display="none"; wChart.style.display="flex";
+    const wVals = weighIns.map(e=>e.w);
+    const wMin = Math.min(...wVals), wMax = Math.max(...wVals);
+    const span = (wMax-wMin) || 1;
+    weighIns.forEach(e=>{
+      const d = new Date(e.ds+"T00:00:00");
+      const heightPct = 15 + ((e.w-wMin)/span)*85; // keep a visible floor
+      const wrap=document.createElement("div"); wrap.className="bar-wrap";
+      wrap.innerHTML = `<div class="bar" style="height:${heightPct}%;background:var(--teal);" title="${e.w}kg"></div><div class="xlabel">${d.getDate()}</div>`;
+      wChart.appendChild(wrap);
+    });
+  }
+
   const chart = document.getElementById("repsChart"); chart.innerHTML="";
   const vals=[]; const today=new Date();
   for(let i=13;i>=0;i--){
@@ -481,9 +646,40 @@ function renderProgress(){
   });
   document.getElementById("bestStreak").textContent = best;
   const dietDays = allLogs.filter(l=>l.diet && Object.keys(l.diet).length>0);
-  const fullCompliant = dietDays.filter(l=>MACROS.every(m=>l.diet[m.key])).length;
+  const dietKeys = ["shake","lunch","snack","dinner"];
+  const fullCompliant = dietDays.filter(l=>dietKeys.every(k=>l.diet[k])).length;
   document.getElementById("dietRate").textContent = dietDays.length ? Math.round(fullCompliant/dietDays.length*100)+"%" : "0%";
 }
+
+/* ============ RENDER: GROCERY ============ */
+function isoWeekStart(d){ // Monday-based week key
+  const dt = new Date(d); dt.setHours(0,0,0,0);
+  const day = dt.getDay(); const diff = (day===0?-6:1-day);
+  dt.setDate(dt.getDate()+diff);
+  return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
+}
+function renderGrocery(){
+  const wk = isoWeekStart(new Date());
+  if(!store.grocery) store.grocery = {weekKey:wk, checked:{}};
+  if(store.grocery.weekKey !== wk){ store.grocery = {weekKey:wk, checked:{}}; saveStore(); }
+  const card = document.getElementById("groceryCard"); card.innerHTML="";
+  GROCERY_LIST.forEach(section=>{
+    const catEl = document.createElement("div"); catEl.className="grocery-cat"; catEl.textContent = section.cat;
+    card.appendChild(catEl);
+    section.items.forEach(item=>{
+      const id = section.cat+"::"+item.name;
+      const on = !!store.grocery.checked[id];
+      const row = document.createElement("div"); row.className="grocery-item"+(on?" checked":"");
+      row.innerHTML = `<div class="check ${on?'on':''}" style="flex:0 0 20px;width:20px;height:20px;">${on?'✓':''}</div>
+        <div class="g-item-name">${item.name}</div><div class="g-item-qty">${item.qty}</div>`;
+      row.querySelector(".check").onclick = ()=>{ store.grocery.checked[id] = !store.grocery.checked[id]; saveStore(); renderGrocery(); };
+      card.appendChild(row);
+    });
+  });
+}
+document.getElementById("groceryResetBtn").onclick = ()=>{
+  store.grocery = {weekKey:isoWeekStart(new Date()), checked:{}}; saveStore(); renderGrocery();
+};
 
 /* ============ RENDER: SETTINGS / NOTIFICATIONS ============ */
 function renderSettings(){
@@ -573,7 +769,7 @@ function switchView(name){
 document.querySelectorAll(".tab-btn").forEach(b=> b.onclick=()=>switchView(b.dataset.view));
 
 function renderAll(){
-  renderMonthSelect(); renderToday(); renderMonth(); renderProgress(); renderSettings();
+  renderMonthSelect(); renderToday(); renderMonth(); renderGrocery(); renderProgress(); renderSettings();
 }
 
 /* init: jump to correct month for today */
