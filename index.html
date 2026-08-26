@@ -358,6 +358,7 @@ const MONTHS = [
  {n:12,phase:"Elite Frame",dips_b:15,dips_t:"Baseline locked — move to weighted / straight-bar",pull_b:10,pull_t:"Maintain form / add chest-to-bar",hs_b:"Wall Assisted",hs_t:"Increase control & freestanding attempts",mu_b:"1st Strict Realized",mu_t:"Maintain strict form and build sets",sk_b:"Basic Bounce",sk_t:"Footwork flows / double-unders / crossovers"},
 ];
 const SHAKE = {key:"shake",name:"Post-Workout Mega Shake",recipe:"1 pack CD High Protein Milk (450ml) + 4 tbsp Sattu + 1 tbsp peanut butter + 4 dates",p:38,k:735};
+const CHANA_LASSI = {key:"chanaLassi",name:"🥣 Chana Chaat + Lassi",recipe:"1 bowl chana chaat (boiled chana, onion, tomato, lemon, chaat masala) + 1 glass lassi",p:18,k:350};
 // Weekly rotation keyed by JS Date.getDay() (0=Sun...6=Sat)
 const ROTATION = {
   1:{group:"The Classic Core",
@@ -392,7 +393,7 @@ const ROTATION = {
 function mealsForDate(dateStr){
   const dow = new Date(dateStr+"T00:00:00").getDay();
   const r = ROTATION[dow];
-  const items = [SHAKE, r.lunch, r.snack, r.dinner];
+  const items = [SHAKE, r.lunch, r.snack, r.dinner, CHANA_LASSI];
   if(FRUIT_BY_DOW[dow]) items.push(FRUIT_BY_DOW[dow]);
   return {group:r.group, items};
 }
@@ -424,8 +425,10 @@ const GROCERY_LIST = [
     {name:"Kala Chana (dry)", qty:"250g"},
     {name:"Moong Dal", qty:"300g"},
     {name:"Raw Peanuts (for boiling)", qty:"2 cups"},
+    {name:"Chickpeas / Chana (for chaat)", qty:"~500g"},
     {name:"Besan (gram flour)", qty:"200g"},
     {name:"Curd / Dahi", qty:"~1kg tub"},
+    {name:"Lassi (or milk + curd to make it)", qty:"7 glasses"},
     {name:"Amul Protein Buttermilk", qty:"14 packs"},
     {name:"Country Delight High Protein Milk", qty:"7 packs (450ml)"},
   ]},
